@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Travezaar — Trip Brief</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#12242E;
+    --ink-soft:#3D5561;
+    --desk:#0E5C55;
+    --stamp:#D4761F;
+    --paper:#F7F5EF;
+    --card:#FFFFFF;
+    --rule:#DCD7C9;
+    --rule-strong:#B9B2A0;
+    --warn:#A33A2A;
+    --r:3px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--paper);
+    color:var(--ink);
+    font-family:"IBM Plex Sans",system-ui,sans-serif;
+    font-size:16px;
+    line-height:1.45;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:680px;margin:0 auto;padding:0 18px 120px}
+
+  /* ---------- docket header ---------- */
+  .dock{
+    position:sticky;top:0;z-index:20;
+    background:var(--ink);
+    color:#F7F5EF;
+    margin:0 -18px 22px;
+    padding:12px 18px 10px;
+    border-bottom:3px solid var(--stamp);
+  }
+  .dock-row{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+  .brand{
+    font-family:"Archivo",sans-serif;font-weight:700;
+    font-size:15px;letter-spacing:.14em;text-transform:uppercase;
+  }
+  .brand span{color:var(--stamp)}
+  .clock{
+    font-family:"IBM Plex Mono",monospace;font-size:15px;font-weight:500;
+    letter-spacing:.04em;font-variant-numeric:tabular-nums;
+  }
+  .clock.over{color:#F0A58A}
+  .track{height:3px;background:rgba(247,245,239,.16);margin-top:9px;border-radius:2px;overflow:hidden}
+  .track i{display:block;height:100%;width:0%;background:var(--stamp);transition:width .9s linear}
+  .track.over i{background:#C4553C}
+  .dock-note{
+    font-family:"IBM Plex Mono",monospace;font-size:10.5px;letter-spacing:.08em;
+    text-transform:uppercase;color:rgba(247,245,239,.55);margin-top:7px;
+  }
+
+  /* ---------- quick start ---------- */
+  .quick{margin-bottom:26px}
+  .quick-strip{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch}
+  .tmpl{
+    flex:0 0 auto;background:var(--card);border:1px solid var(--rule);
+    border-left:3px solid var(--desk);border-radius:var(--r);
+    padding:9px 13px;cursor:pointer;text-align:left;font:inherit;color:var(--ink);
+  }
+  .tmpl:hover{border-color:var(--rule-strong);border-left-color:var(--desk)}
+  .tmpl b{display:block;font-family:"Archivo",sans-serif;font-size:13.5px;font-weight:600}
+  .tmpl small{font-family:"IBM Plex Mono",monospace;font-size:10.5px;color:var(--ink-soft)}
+
+  /* ---------- fields ---------- */
+  .eyebrow{
+    font-family:"IBM Plex Mono",monospace;font-size:10.5px;font-weight:500;
+    letter-spacing:.13em;text-transform:uppercase;color:var(--ink-soft);
+    display:flex;align-items:center;gap:9px;margin:0 0 11px;
+  }
+  .eyebrow::after{content:"";flex:1;height:1px;background:var(--rule)}
+  .field{margin-bottom:24px}
+  .field > label,.lbl{
+    display:block;font-family:"Archivo",sans-serif;font-weight:600;
+    font-size:15px;margin-bottom:7px;letter-spacing:-.005em;
+  }
+  .hint{font-family:"IBM Plex Sans",sans-serif;font-weight:400;font-size:12.5px;color:var(--ink-soft);margin:-3px 0 8px}
+  input[type=text],input[type=date],input[type=number],select,textarea{
+    width:100%;padding:10px 12px;font:inherit;font-size:15px;color:var(--ink);
+    background:var(--card);border:1px solid var(--rule);border-radius:var(--r);
+  }
+  textarea{min-height:64px;resize:vertical}
+  input:focus,select:focus,textarea:focus,button:focus-visible{
+    outline:2px solid var(--desk);outline-offset:1px;border-color:var(--desk);
+  }
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+  /* ---------- chips ---------- */
+  .chips{display:flex;flex-wrap:wrap;gap:7px}
+  .chip{
+    font:inherit;font-size:14px;padding:7px 13px;cursor:pointer;
+    background:var(--card);color:var(--ink-soft);
+    border:1px solid var(--rule);border-radius:100px;
+  }
+  .chip:hover{border-color:var(--rule-strong);color:var(--ink)}
+  .chip[aria-pressed=true]{background:var(--desk);border-color:var(--desk);color:#fff;font-weight:500}
+
+  /* ---------- legs ---------- */
+  .leg{border:1px solid var(--rule);border-radius:var(--r);padding:10px;margin-bottom:10px;background:var(--card)}
+  .leg-top{display:grid;grid-template-columns:1fr 78px 34px;gap:8px;align-items:center}
+  .leg-n{position:relative}
+  .leg-n::after{
+    content:"nights";position:absolute;right:9px;top:50%;transform:translateY(-50%);
+    font-family:"IBM Plex Mono",monospace;font-size:9.5px;color:var(--ink-soft);pointer-events:none;
+  }
+  .leg-n input{padding-right:44px}
+  .icon-btn{
+    width:34px;height:38px;border:1px solid var(--rule);background:var(--card);
+    border-radius:var(--r);cursor:pointer;color:var(--ink-soft);font-size:17px;line-height:1;
+  }
+  .icon-btn:hover{color:var(--warn);border-color:var(--warn)}
+  .leg-hotel{position:relative;margin-top:8px}
+  .leg-hotel-label{
+    font-family:"IBM Plex Mono",monospace;font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;
+    color:var(--ink-soft);display:flex;align-items:center;gap:6px;margin-bottom:5px;
+  }
+  .leg-hotel-label .dot{width:5px;height:5px;border-radius:50%;background:var(--desk)}
+  .leg-hotel input{border-color:var(--rule)}
+  .leg-hotel input.matched{border-color:var(--desk);background:rgba(14,92,85,.04)}
+  .leg-hotel input.matched:focus{outline-color:var(--desk)}
+  .hsug{
+    position:absolute;left:0;right:0;top:100%;margin-top:3px;z-index:10;
+    background:var(--card);border:1px solid var(--rule-strong);border-radius:var(--r);
+    box-shadow:0 4px 14px rgba(18,36,46,.12);max-height:190px;overflow-y:auto;display:none;
+  }
+  .hsug.on{display:block}
+  .hsug button{
+    display:block;width:100%;text-align:left;background:none;border:none;border-bottom:1px solid var(--rule);
+    padding:8px 11px;font:inherit;font-size:13.5px;cursor:pointer;color:var(--ink);
+  }
+  .hsug button:last-child{border-bottom:none}
+  .hsug button:hover{background:var(--paper)}
+  .hsug button small{display:block;font-family:"IBM Plex Mono",monospace;font-size:10.5px;color:var(--ink-soft);margin-top:1px}
+  .hsug .new{color:var(--desk);font-weight:500}
+  .hsug .empty{padding:8px 11px;font-size:12.5px;color:var(--ink-soft);font-style:italic}
+  .add{
+    font:inherit;font-size:13px;background:none;border:1px dashed var(--rule-strong);
+    color:var(--desk);padding:7px 12px;border-radius:var(--r);cursor:pointer;font-weight:500;
+  }
+  .add:hover{background:rgba(14,92,85,.05)}
+
+  /* ---------- steppers ---------- */
+  .pax{display:flex;gap:22px;flex-wrap:wrap}
+  .step{display:flex;align-items:center;gap:9px}
+  .step-lbl{font-family:"IBM Plex Mono",monospace;font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--ink-soft);min-width:56px}
+  .step button{
+    width:32px;height:32px;border:1px solid var(--rule);background:var(--card);
+    border-radius:var(--r);font-size:17px;cursor:pointer;color:var(--ink);line-height:1;
+  }
+  .step button:hover{border-color:var(--desk);color:var(--desk)}
+  .step output{font-family:"IBM Plex Mono",monospace;font-size:16px;min-width:20px;text-align:center;font-variant-numeric:tabular-nums}
+  .ages{margin-top:10px;display:none;gap:7px;flex-wrap:wrap}
+  .ages.on{display:flex}
+  .ages input{width:66px;text-align:center}
+
+  /* ---------- gap log ---------- */
+  .gap{
+    margin-top:34px;background:rgba(212,118,31,.06);
+    border:1px solid rgba(212,118,31,.3);border-left:3px solid var(--stamp);
+    border-radius:var(--r);padding:14px 15px;
+  }
+  .gap h3{font-family:"Archivo",sans-serif;font-size:14px;margin:0 0 4px}
+  .gap p{font-size:13px;color:var(--ink-soft);margin:0 0 10px}
+  .gap-row{display:flex;gap:7px}
+  .gap-row input{flex:1}
+  .gap-row button{
+    font:inherit;font-size:13px;padding:0 14px;background:var(--stamp);color:#fff;
+    border:none;border-radius:var(--r);cursor:pointer;font-weight:500;
+  }
+  .gap-list{list-style:none;margin:11px 0 0;padding:0;font-family:"IBM Plex Mono",monospace;font-size:12px}
+  .gap-list li{padding:4px 0;border-top:1px dotted rgba(212,118,31,.4);color:var(--ink-soft)}
+
+  /* ---------- submit ---------- */
+  .bar{
+    position:fixed;left:0;right:0;bottom:0;z-index:20;
+    background:var(--paper);border-top:1px solid var(--rule);
+    padding:11px 18px calc(11px + env(safe-area-inset-bottom));
+  }
+  .bar-in{max-width:680px;margin:0 auto;display:flex;gap:11px;align-items:center}
+  .count{font-family:"IBM Plex Mono",monospace;font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-soft);white-space:nowrap}
+  .go{
+    flex:1;font-family:"Archivo",sans-serif;font-weight:600;font-size:15px;
+    padding:13px;background:var(--desk);color:#fff;border:none;border-radius:var(--r);cursor:pointer;
+    letter-spacing:.01em;
+  }
+  .go:hover{background:#0B4A44}
+
+  /* ---------- result ---------- */
+  .result{display:none;margin-top:30px}
+  .result.on{display:block}
+  .verdict{
+    background:var(--ink);color:#F7F5EF;border-radius:var(--r);
+    padding:16px 17px;border-left:3px solid var(--stamp);
+  }
+  .verdict b{font-family:"Archivo",sans-serif;font-size:26px;display:block;letter-spacing:-.02em}
+  .verdict span{font-family:"IBM Plex Mono",monospace;font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:rgba(247,245,239,.6)}
+  .verdict p{font-size:13.5px;margin:9px 0 0;color:rgba(247,245,239,.85)}
+  pre{
+    background:var(--card);border:1px solid var(--rule);border-radius:var(--r);
+    padding:14px;overflow:auto;font-family:"IBM Plex Mono",monospace;font-size:12px;
+    line-height:1.55;margin:12px 0 0;color:var(--ink);
+  }
+  .copy{
+    font:inherit;font-size:13px;margin-top:9px;padding:8px 14px;background:var(--card);
+    border:1px solid var(--rule);border-radius:var(--r);cursor:pointer;color:var(--ink);font-weight:500;
+  }
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+  @media (max-width:420px){.two{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<div class="dock">
+  <div class="dock-row">
+    <div class="brand">Traveza<span>a</span>r · Trip Brief</div>
+    <div class="clock" id="clock">0:00</div>
+  </div>
+  <div class="track" id="track"><i id="bar"></i></div>
+  <div class="dock-note" id="note">Timer starts on first entry · target 90s</div>
+</div>
+
+<div class="wrap">
+
+  <div class="quick">
+    <p class="eyebrow">Start from a past trip</p>
+    <div class="quick-strip" id="tmpls"></div>
+  </div>
+
+  <p class="eyebrow">Who &amp; where</p>
+
+  <div class="field">
+    <label for="client">Client name or lead ref</label>
+    <input type="text" id="client" placeholder="Sharma family — WA lead 4412">
+  </div>
+
+  <div class="field">
+    <span class="lbl">Destinations &amp; nights</span>
+    <p class="hint">Split the trip the way you'd sell it, not the way the map looks.</p>
+    <div id="legs"></div>
+    <button class="add" id="addLeg" type="button">+ Add stop</button>
+  </div>
+
+  <div class="field two">
+    <div><label for="from">Departs</label><input type="date" id="from"></div>
+    <div><label for="to">Returns</label><input type="date" id="to"></div>
+  </div>
+
+  <div class="field">
+    <span class="lbl">Travellers</span>
+    <div class="pax">
+      <div class="step"><span class="step-lbl">Adults</span>
+        <button type="button" data-pax="adults" data-d="-1">−</button>
+        <output id="adults">2</output>
+        <button type="button" data-pax="adults" data-d="1">+</button>
+      </div>
+      <div class="step"><span class="step-lbl">Children</span>
+        <button type="button" data-pax="kids" data-d="-1">−</button>
+        <output id="kids">0</output>
+        <button type="button" data-pax="kids" data-d="1">+</button>
+      </div>
+    </div>
+    <div class="ages" id="ages"></div>
+  </div>
+
+  <p class="eyebrow">Shape of the trip</p>
+
+  <div class="field">
+    <span class="lbl">Trip type</span>
+    <div class="chips" data-group="tripType" data-mode="one"></div>
+  </div>
+
+  <div class="field">
+    <span class="lbl">Hotel category</span>
+    <div class="chips" data-group="hotel" data-mode="one"></div>
+  </div>
+
+  <div class="field">
+    <span class="lbl">Pace</span>
+    <p class="hint">Relaxed = 1 activity a day. Packed = 3+.</p>
+    <div class="chips" data-group="pace" data-mode="one"></div>
+  </div>
+
+  <div class="field">
+    <span class="lbl">Must include</span>
+    <div class="chips" data-group="include" data-mode="many"></div>
+    <input type="text" id="includeFree" placeholder="Anything else the client asked for by name" style="margin-top:9px">
+  </div>
+
+  <div class="field">
+    <label for="avoid">Must avoid</label>
+    <p class="hint">Dietary, mobility, budget red lines, past complaints.</p>
+    <textarea id="avoid" placeholder="No trekking — client's knee. Strictly veg. No early starts."></textarea>
+  </div>
+
+  <div class="field">
+    <span class="lbl">Budget band <span style="font-weight:400;color:var(--ink-soft);font-size:13px">— optional</span></span>
+    <div class="chips" data-group="budget" data-mode="one"></div>
+  </div>
+
+  <div class="gap">
+    <h3>Couldn't say it in a field?</h3>
+    <p>Every time you thought "it depends" or wanted to add a caveat, log it here. This is the most useful thing you can give us.</p>
+    <div class="gap-row">
+      <input type="text" id="gapIn" placeholder="e.g. flight already booked by client">
+      <button type="button" id="gapAdd">Log</button>
+    </div>
+    <ul class="gap-list" id="gapList"></ul>
+  </div>
+
+  <div class="result" id="result">
+    <div class="verdict">
+      <span>Brief captured in</span>
+      <b id="elapsed">—</b>
+      <p id="verdictMsg"></p>
+    </div>
+    <pre id="json"></pre>
+    <button class="copy" id="copy" type="button">Copy JSON</button>
+  </div>
+
+</div>
+
+<div class="bar"><div class="bar-in">
+  <span class="count" id="count">0 / 10</span>
+  <button class="go" id="go" type="button">Generate itinerary</button>
+</div></div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ---- schema: this is the artifact that survives the prototype ---- */
+  var SCHEMA = {
+    tripType:{label:"Trip type", options:["Honeymoon","Family","Group","Corporate / MICE","Pilgrimage","Solo","Bachelor / Bachelorette"]},
+    hotel:{label:"Hotel category", options:["3★","4★","5★","Villa / Boutique","Homestay","Mixed"]},
+    pace:{label:"Pace", options:["Relaxed","Balanced","Packed"]},
+    include:{label:"Must include", options:["Airport transfers","Breakfast","All meals","Private car","Guide","Candlelight dinner","Water sports","Visa assistance","Insurance"]},
+    budget:{label:"Budget band", options:["Under ₹50k pp","₹50k–1L pp","₹1L–2L pp","₹2L+ pp","Not shared"]}
+  };
+
+  var TEMPLATES = [
+    {name:"Bali Honeymoon", meta:"6N · 4★ · relaxed", legs:[["Ubud",3,"Kayon Jungle Resort"],["Seminyak",3,"The Seminyak Suite"]], tripType:"Honeymoon", hotel:"4★", pace:"Relaxed", include:["Airport transfers","Breakfast","Candlelight dinner","Private car"], adults:2, kids:0},
+    {name:"Kashmir Family", meta:"7N · 4★ · balanced", legs:[["Srinagar",3,"Vivanta Dal View"],["Gulmarg",2,"Hotel Highlands Park"],["Pahalgam",2,"Pahalgam Hotel"]], tripType:"Family", hotel:"4★", pace:"Balanced", include:["Airport transfers","Breakfast","Private car","Guide"], adults:2, kids:2},
+    {name:"Dubai Short", meta:"4N · 5★ · packed", legs:[["Dubai",4,"Address Downtown"]], tripType:"Family", hotel:"5★", pace:"Packed", include:["Airport transfers","Breakfast","Visa assistance"], adults:2, kids:1},
+    {name:"Thailand Group", meta:"5N · 3★ · packed", legs:[["Bangkok",2,"Ibis Sukhumvit"],["Pattaya",3,"Cape Dara Resort"]], tripType:"Group", hotel:"3★", pace:"Packed", include:["Airport transfers","Breakfast","Water sports"], adults:8, kids:0}
+  ];
+
+  /* seed agency hotel library — in the real product this is per-tenant, built
+     from past itineraries + manual entries, not hardcoded */
+  var HOTEL_LIBRARY = [
+    {name:"Kayon Jungle Resort", city:"ubud", cat:"5★ · pool villas · agency rate"},
+    {name:"Komaneka at Bisma", city:"ubud", cat:"4★ · boutique · frequent booking"},
+    {name:"The Seminyak Suite", city:"seminyak", cat:"4★ · walkable to beach"},
+    {name:"W Bali Seminyak", city:"seminyak", cat:"5★ · commission 12%"},
+    {name:"Vivanta Dal View", city:"srinagar", cat:"5★ · lake view · agency rate"},
+    {name:"Hotel Highlands Park", city:"gulmarg", cat:"4★ · gondola pickup incl."},
+    {name:"Pahalgam Hotel", city:"pahalgam", cat:"3★ · river-facing rooms"},
+    {name:"Address Downtown", city:"dubai", cat:"5★ · Burj view · agency rate"},
+    {name:"Rove Downtown", city:"dubai", cat:"3★ · budget pick, high turnover"},
+    {name:"Ibis Sukhumvit", city:"bangkok", cat:"3★ · near BTS"},
+    {name:"Cape Dara Resort", city:"pattaya", cat:"4★ · beachfront · group rate"},
+    {name:"Taj Lake Palace", city:"udaipur", cat:"5★ · signature property"}
+  ];
+
+  var state = {legs:[], adults:2, kids:0, ages:[], picks:{include:[]}, gaps:[]};
+  var started = null, ticker = null;
+  var $ = function(id){return document.getElementById(id)};
+
+  /* ---- timer ---- */
+  function start(){
+    if(started) return;
+    started = Date.now();
+    ticker = setInterval(tick, 1000);
+    $("note").textContent = "Recording · target 90s";
+  }
+  function tick(){
+    var s = Math.floor((Date.now()-started)/1000);
+    $("clock").textContent = Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
+    var pct = Math.min(100, s/90*100);
+    $("bar").style.width = pct+"%";
+    if(s>90){ $("clock").classList.add("over"); $("track").classList.add("over"); }
+  }
+  document.addEventListener("input", start, true);
+  document.addEventListener("click", function(e){ if(e.target.closest("button")) start(); }, true);
+
+  /* ---- destination legs (each carries an optional library hotel) ---- */
+  function addLeg(place, nights, hotel){
+    state.legs.push({place:place||"", nights:nights||3, hotel:hotel||"", hotelMatched:!!hotel});
+    drawLegs();
+  }
+  function libraryFor(place){
+    var q = (place||"").trim().toLowerCase();
+    if(!q) return HOTEL_LIBRARY;
+    var hits = HOTEL_LIBRARY.filter(function(h){ return h.city.indexOf(q)>-1 || q.indexOf(h.city)>-1; });
+    return hits.length ? hits : HOTEL_LIBRARY;
+  }
+  function drawLegs(){
+    var host = $("legs");
+    host.innerHTML = "";
+    state.legs.forEach(function(leg, i){
+      var wrap = document.createElement("div");
+      wrap.className = "leg";
+
+      var top = document.createElement("div");
+      top.className = "leg-top";
+
+      var p = document.createElement("input");
+      p.type="text"; p.value=leg.place; p.placeholder="City or area";
+      p.setAttribute("aria-label","Destination "+(i+1));
+      p.oninput = function(){ leg.place = p.value; recount(); refreshHotelSug(i); };
+
+      var nw = document.createElement("div");
+      nw.className="leg-n";
+      var n = document.createElement("input");
+      n.type="number"; n.min="1"; n.max="30"; n.value=leg.nights;
+      n.setAttribute("aria-label","Nights in destination "+(i+1));
+      n.oninput = function(){ leg.nights = parseInt(n.value,10)||1; };
+      nw.appendChild(n);
+
+      var x = document.createElement("button");
+      x.type="button"; x.className="icon-btn"; x.textContent="×";
+      x.setAttribute("aria-label","Remove destination "+(i+1));
+      x.onclick = function(){
+        if(state.legs.length===1) return;
+        state.legs.splice(i,1); drawLegs(); recount();
+      };
+
+      top.appendChild(p); top.appendChild(nw); top.appendChild(x);
+
+      var hbox = document.createElement("div");
+      hbox.className = "leg-hotel";
+
+      var hlabel = document.createElement("div");
+      hlabel.className = "leg-hotel-label";
+      hlabel.innerHTML = '<span class="dot"></span>Hotel — from your library';
+
+      var h = document.createElement("input");
+      h.type="text"; h.value=leg.hotel; h.placeholder="Search or type a new property";
+      h.setAttribute("aria-label","Hotel for destination "+(i+1));
+      h.className = leg.hotelMatched ? "matched" : "";
+      h.oninput = function(){
+        leg.hotel = h.value;
+        leg.hotelMatched = HOTEL_LIBRARY.some(function(lib){ return lib.name.toLowerCase()===h.value.trim().toLowerCase(); });
+        h.className = leg.hotelMatched ? "matched" : "";
+        renderSug(i, h.value);
+      };
+      h.onfocus = function(){ renderSug(i, h.value); };
+      h.addEventListener("blur", function(){ setTimeout(function(){ sug.classList.remove("on"); }, 140); });
+
+      var sug = document.createElement("div");
+      sug.className = "hsug";
+      sug.id = "hsug-"+i;
+
+      hbox.appendChild(hlabel);
+      hbox.appendChild(h);
+      hbox.appendChild(sug);
+
+      wrap.appendChild(top);
+      wrap.appendChild(hbox);
+      host.appendChild(wrap);
+
+      function renderSug(idx, q){
+        var pool = libraryFor(leg.place);
+        var query = (q||"").trim().toLowerCase();
+        var matches = query ? pool.filter(function(hh){ return hh.name.toLowerCase().indexOf(query)>-1; }) : pool;
+        sug.innerHTML = "";
+        if(matches.length===0){
+          var empty = document.createElement("div");
+          empty.className = "empty";
+          empty.textContent = "No match in your library —";
+          sug.appendChild(empty);
+        }
+        matches.slice(0,6).forEach(function(hh){
+          var b = document.createElement("button");
+          b.type = "button";
+          var name = document.createElement("span"); name.textContent = hh.name;
+          var meta = document.createElement("small"); meta.textContent = hh.cat;
+          b.appendChild(name); b.appendChild(meta);
+          b.onclick = function(){
+            leg.hotel = hh.name; leg.hotelMatched = true;
+            h.value = hh.name; h.className = "matched";
+            sug.classList.remove("on");
+          };
+          sug.appendChild(b);
+        });
+        if(query && matches.every(function(m){return m.name.toLowerCase()!==query})){
+          var nb = document.createElement("button");
+          nb.type = "button"; nb.className = "new";
+          nb.textContent = 'Use "'+q+'" — add to library later';
+          nb.onclick = function(){ leg.hotelMatched=false; sug.classList.remove("on"); };
+          sug.appendChild(nb);
+        }
+        sug.classList.add("on");
+      }
+      function refreshHotelSug(idx){ if(document.activeElement===h) renderSug(idx, h.value); }
+    });
+  }
+  $("addLeg").onclick = function(){ addLeg("",2); recount(); };
+
+  /* ---- chips ---- */
+  document.querySelectorAll(".chips").forEach(function(box){
+    var key = box.dataset.group, many = box.dataset.mode === "many";
+    SCHEMA[key].options.forEach(function(opt){
+      var c = document.createElement("button");
+      c.type="button"; c.className="chip"; c.textContent=opt;
+      c.setAttribute("aria-pressed","false");
+      c.onclick = function(){
+        if(many){
+          var list = state.picks[key] || (state.picks[key]=[]);
+          var at = list.indexOf(opt);
+          if(at>-1){ list.splice(at,1); c.setAttribute("aria-pressed","false"); }
+          else { list.push(opt); c.setAttribute("aria-pressed","true"); }
+        } else {
+          box.querySelectorAll(".chip").forEach(function(o){ o.setAttribute("aria-pressed","false"); });
+          if(state.picks[key]===opt){ state.picks[key]=null; }
+          else { state.picks[key]=opt; c.setAttribute("aria-pressed","true"); }
+        }
+        recount();
+      };
+      box.appendChild(c);
+    });
+  });
+  function syncChips(){
+    document.querySelectorAll(".chips").forEach(function(box){
+      var key = box.dataset.group, many = box.dataset.mode === "many";
+      box.querySelectorAll(".chip").forEach(function(c){
+        var on = many ? (state.picks[key]||[]).indexOf(c.textContent)>-1 : state.picks[key]===c.textContent;
+        c.setAttribute("aria-pressed", on ? "true" : "false");
+      });
+    });
+  }
+
+  /* ---- pax ---- */
+  document.querySelectorAll("[data-pax]").forEach(function(b){
+    b.onclick = function(){
+      var k = b.dataset.pax, d = parseInt(b.dataset.d,10);
+      state[k] = Math.max(k==="adults"?1:0, state[k]+d);
+      drawPax();
+    };
+  });
+  function drawPax(){
+    $("adults").textContent = state.adults;
+    $("kids").textContent = state.kids;
+    var box = $("ages");
+    box.classList.toggle("on", state.kids>0);
+    box.innerHTML = "";
+    for(var i=0;i<state.kids;i++){
+      (function(i){
+        var a = document.createElement("input");
+        a.type="number"; a.min="0"; a.max="17"; a.placeholder="age";
+        a.setAttribute("aria-label","Child "+(i+1)+" age");
+        a.value = state.ages[i]!=null ? state.ages[i] : "";
+        a.oninput = function(){ state.ages[i] = a.value===""?null:parseInt(a.value,10); };
+        box.appendChild(a);
+      })(i);
+    }
+    state.ages.length = state.kids;
+    recount();
+  }
+
+  /* ---- gap log ---- */
+  function logGap(){
+    var v = $("gapIn").value.trim();
+    if(!v) return;
+    state.gaps.push({at: started ? Math.floor((Date.now()-started)/1000) : 0, note:v});
+    $("gapIn").value = "";
+    $("gapList").innerHTML = state.gaps.map(function(g){
+      return "<li>"+String(g.at).padStart(3,"0")+"s — "+g.note.replace(/[<>&]/g,"")+"</li>";
+    }).join("");
+  }
+  $("gapAdd").onclick = logGap;
+  $("gapIn").addEventListener("keydown", function(e){ if(e.key==="Enter") logGap(); });
+
+  /* ---- templates ---- */
+  TEMPLATES.forEach(function(t){
+    var b = document.createElement("button");
+    b.type="button"; b.className="tmpl";
+    b.innerHTML = "<b></b><small></small>";
+    b.querySelector("b").textContent = t.name;
+    b.querySelector("small").textContent = t.meta;
+    b.onclick = function(){
+      state.legs = t.legs.map(function(l){ return {place:l[0], nights:l[1], hotel:l[2]||"", hotelMatched:!!l[2]}; });
+      state.adults = t.adults; state.kids = t.kids; state.ages = [];
+      state.picks = {tripType:t.tripType, hotel:t.hotel, pace:t.pace, include:t.include.slice()};
+      drawLegs(); drawPax(); syncChips(); recount();
+      window.scrollTo({top:0, behavior:"smooth"});
+    };
+    $("tmpls").appendChild(b);
+  });
+
+  /* ---- completion count ---- */
+  function recount(){
+    var done = 0;
+    if($("client").value.trim()) done++;
+    if(state.legs.some(function(l){return l.place.trim()})) done++;
+    if($("from").value && $("to").value) done++;
+    if(state.adults>0) done++;
+    if(state.picks.tripType) done++;
+    if(state.picks.hotel) done++;
+    if(state.picks.pace) done++;
+    if((state.picks.include||[]).length || $("includeFree").value.trim()) done++;
+    if($("avoid").value.trim()) done++;
+    if(state.picks.budget) done++;
+    $("count").textContent = done + " / 10";
+  }
+  ["client","from","to","includeFree","avoid"].forEach(function(id){
+    $(id).addEventListener("input", recount);
+  });
+
+  /* ---- submit ---- */
+  $("go").onclick = function(){
+    var secs = started ? Math.round((Date.now()-started)/1000) : 0;
+    if(ticker){ clearInterval(ticker); ticker = null; }
+
+    var brief = {
+      client: $("client").value.trim() || null,
+      legs: state.legs.filter(function(l){return l.place.trim()}).map(function(l){
+        return {place:l.place, nights:l.nights, hotel:l.hotel||null, hotelFromLibrary:!!l.hotelMatched};
+      }),
+      dates: {from: $("from").value || null, to: $("to").value || null},
+      pax: {adults: state.adults, children: state.kids, childAges: state.ages.filter(function(a){return a!=null})},
+      tripType: state.picks.tripType || null,
+      hotelCategory: state.picks.hotel || null,
+      pace: state.picks.pace || null,
+      mustInclude: (state.picks.include||[]).concat(
+        $("includeFree").value.trim() ? [$("includeFree").value.trim()] : []
+      ),
+      mustAvoid: $("avoid").value.trim() || null,
+      budgetBand: state.picks.budget || null,
+      _test: {secondsToComplete: secs, unmappedNotes: state.gaps}
+    };
+
+    $("elapsed").textContent = Math.floor(secs/60)+"m "+(secs%60)+"s";
+    $("verdictMsg").textContent = secs<=90
+      ? "Under target. This field set is viable — check how much of the generated draft the agent had to rewrite."
+      : "Over 90 seconds. Either cut fields or move the slow ones into library pickers.";
+    $("json").textContent = JSON.stringify(brief, null, 2);
+    $("result").classList.add("on");
+    $("result").scrollIntoView({behavior:"smooth", block:"start"});
+  };
+
+  $("copy").onclick = function(){
+    navigator.clipboard.writeText($("json").textContent).then(function(){
+      $("copy").textContent = "Copied";
+      setTimeout(function(){ $("copy").textContent = "Copy JSON"; }, 1600);
+    });
+  };
+
+  /* ---- boot ---- */
+  addLeg("", 3);
+  drawPax();
+  recount();
+})();
+</script>
+</body>
+</html>

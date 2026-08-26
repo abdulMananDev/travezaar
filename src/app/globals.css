@@ -1,0 +1,274 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* ---------------------------------------------------------------------------
+   Travezaar — agent-facing app only.
+   The three client-facing itinerary themes get their own palette and their own
+   design pass. Do not reuse anything below for those without deciding to.
+   --------------------------------------------------------------------------- */
+:root {
+  --ink: #12242e; /* text, and the docket header surface */
+  --ink-raised: #1b333f; /* hover / nested surface on ink */
+  --ink-soft: #3d5561; /* secondary text */
+
+  --desk: #0e5c55; /* primary actions. Nothing else. */
+  --desk-deep: #0b4a44; /* pressed / hover */
+
+  /* Provisional-state accent: ungrounded hotel, age gate, gap log.
+     Never decorative — if it isn't flagging something, it isn't stamp. */
+  --stamp: #d4761f;
+
+  --paper: #f7f5ef; /* app background */
+  --manila: #ede9dc; /* second surface: bands, coupon rails */
+  --card: #ffffff;
+
+  --rule: #dcd7c9; /* hairlines, used sparingly now */
+  --rule-strong: #b9b2a0; /* perforations, popovers */
+  --warn: #a33a2a;
+
+  --radius: 3px;
+
+  /* shadcn semantic tokens resolve to the palette above, app-wide. */
+  --background: var(--paper);
+  --foreground: var(--ink);
+  --card-foreground: var(--ink);
+  --popover: var(--card);
+  --popover-foreground: var(--ink);
+  --primary: var(--desk);
+  --primary-foreground: #f7f5ef;
+  --secondary: var(--manila);
+  --secondary-foreground: var(--ink);
+  --muted: var(--manila);
+  --muted-foreground: var(--ink-soft);
+  --accent: var(--manila);
+  --accent-foreground: var(--ink);
+  --destructive: var(--warn);
+  --destructive-foreground: #f7f5ef;
+  --border: var(--rule);
+  --input: var(--rule);
+  --ring: var(--desk);
+}
+
+@theme inline {
+  --color-ink: var(--ink);
+  --color-ink-raised: var(--ink-raised);
+  --color-ink-soft: var(--ink-soft);
+  --color-desk: var(--desk);
+  --color-desk-deep: var(--desk-deep);
+  --color-stamp: var(--stamp);
+  --color-paper: var(--paper);
+  --color-manila: var(--manila);
+  --color-rule: var(--rule);
+  --color-rule-strong: var(--rule-strong);
+  --color-warn: var(--warn);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --font-display: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+
+  --radius-sm: 2px;
+  --radius-md: var(--radius);
+  --radius-lg: 5px;
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Type scale by role. Mono is reserved for machine-truth — nights, ages,
+   counts, times, age gates. Sans carries language. That rule is the reason
+   this reads as a travel desk and not a dashboard.
+   --------------------------------------------------------------------------- */
+@layer components {
+  .t-docket {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 0.9375rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+  .t-page {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 1.875rem;
+    line-height: 1.08;
+    letter-spacing: -0.022em;
+  }
+  .t-field {
+    display: block;
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 0.9375rem;
+    letter-spacing: -0.005em;
+  }
+  .t-entry {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 1rem;
+    letter-spacing: -0.01em;
+  }
+  .t-body {
+    font-size: 0.90625rem;
+    line-height: 1.5;
+    color: var(--ink-soft);
+  }
+  .t-stub {
+    font-family: var(--font-mono);
+    font-weight: 500;
+    font-size: 0.65625rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+  }
+  .t-figure {
+    font-family: var(--font-mono);
+    font-weight: 500;
+    font-size: 1rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .tnum {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* -------------------------------------------------------------------------
+     Signature: the coupon. Every record in the app is a stub with a punched
+     rail, and the rail carries whatever identifies that record on that page —
+     segment number on the brief (a multi-city trip is an ordered sequence),
+     city in the library (city is the key a leg matches against).
+     ------------------------------------------------------------------------- */
+  .coupon {
+    display: grid;
+    grid-template-columns: 28px 1fr;
+    background: var(--card);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .coupon-rail {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.5rem 0;
+    background: var(--manila);
+    color: var(--ink-soft);
+  }
+  /* The punch line — dots, not a hairline. This is the tell that separates
+     the design from a broadsheet layout. */
+  .coupon-rail::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 2px;
+    background-image: radial-gradient(
+      circle at center,
+      var(--rule-strong) 0 1.05px,
+      transparent 1.15px
+    );
+    background-size: 2px 6px;
+    background-repeat: repeat-y;
+  }
+  .coupon-rail-vert {
+    writing-mode: vertical-rl;
+    text-orientation: mixed;
+    transform: rotate(180deg);
+    max-height: 8.5rem;
+    overflow: hidden;
+  }
+  .coupon-body {
+    min-width: 0;
+    padding: 0.625rem 0.75rem;
+  }
+
+  /* Section break: a manila band, replacing the trailing-hairline eyebrow. */
+  .band {
+    margin-inline: -1.125rem;
+    padding: 1.25rem 1.125rem 0.125rem;
+    background: var(--manila);
+    border-top: 1px solid var(--rule);
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .chip {
+    cursor: pointer;
+    border-radius: 100px;
+    border: 1px solid var(--rule);
+    background: var(--card);
+    color: var(--ink-soft);
+    padding: 0.4375rem 0.8125rem;
+    font-size: 0.875rem;
+    transition: color 120ms ease, border-color 120ms ease, background-color 120ms ease;
+  }
+  .chip:hover {
+    border-color: var(--rule-strong);
+    color: var(--ink);
+  }
+  .chip[aria-pressed="true"] {
+    background: var(--desk);
+    border-color: var(--desk);
+    color: #fff;
+    font-weight: 500;
+  }
+
+  .focus-desk:focus-visible {
+    outline: 2px solid var(--desk);
+    outline-offset: 1px;
+  }
+}
+
+/* A stub going into a file. The only motion in the app. */
+@keyframes coupon-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.coupon-enter {
+  animation: coupon-in 140ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
