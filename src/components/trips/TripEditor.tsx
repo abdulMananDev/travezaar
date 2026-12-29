@@ -5,11 +5,13 @@ import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
 
 import { publishTrip, unpublishTrip } from "@/app/trips/actions";
+import { ReviseBar } from "@/components/trips/ReviseBar";
 import { useAutosave } from "@/components/trips/useAutosave";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { ItineraryStatus } from "@/lib/database.types";
+import { applyRevision } from "@/lib/revision";
 import type { Block, ItineraryBlocks, ItineraryDay } from "@/lib/schemas";
 
 type Props = {
@@ -30,6 +32,8 @@ export function TripEditor({ trip, hotels, siteUrl }: Props) {
   const [undo, setUndo] = useState<ItineraryBlocks | null>(null);
   const [live, setLive] = useState({ status: trip.status, slug: trip.slug });
   const [busy, setBusy] = useState(false);
+  const [inclusionsKey, setInclusionsKey] = useState(0);
+  const [revising, setRevising] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const { dirty, error, flush, version } = useAutosave(
     trip.id,
@@ -169,168 +173,189 @@ export function TripEditor({ trip, hotels, siteUrl }: Props) {
         )}
       </div>
 
-      {blocks.agentNotes.length > 0 && (
-        <section className="mb-6 rounded-sm border border-stamp/30 bg-stamp/[0.06] px-4 py-3">
-          <h2 className="t-entry">Things to check</h2>
-          <p className="t-body text-[13.5px]">Your client never sees these.</p>
-          <ul className="mt-2 space-y-1.5">
-            {blocks.agentNotes.map((note, i) => (
-              <li key={i} className="flex items-start justify-between gap-3 text-[14.5px]">
-                {note}
-                <button
-                  type="button"
-                  aria-label={`Done: ${note}`}
-                  className="focus-desk shrink-0 cursor-pointer text-desk underline"
-                  onClick={() =>
-                    change(
-                      { agentNotes: blocks.agentNotes.filter((_, j) => j !== i) },
-                      true,
-                    )
-                  }
-                >
-                  Done
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <label className="t-field mb-[7px]" htmlFor="trip-title">
-        Trip title
-      </label>
-      <Input
-        id="trip-title"
-        value={blocks.tripTitle}
-        aria-invalid={!blocks.tripTitle}
-        onChange={(e) => change({ tripTitle: e.target.value })}
-        className="mb-6"
+      <ReviseBar
+        tripId={trip.id}
+        blocks={blocks}
+        published={published}
+        flush={flush}
+        onActiveChange={(active) => {
+          setRevising(active);
+          if (active) setUndo(null);
+        }}
+        onAccept={(revision) => {
+          change(applyRevision(blocks, revision), true);
+          setInclusionsKey((k) => k + 1);
+        }}
       />
 
-      <datalist id="hotels">
-        {hotels.map((h) => (
-          <option key={`${h.name}-${h.city}`} value={h.name}>
-            {h.city}
-          </option>
-        ))}
-      </datalist>
-
-      <ol className="space-y-4">
-        {blocks.days.map((day, i) => {
-          const departure = day.dayNumber > blocks.nightsTotal;
-          const swappable = (j: number) =>
-            !departure &&
-            blocks.days[j]?.place === day.place &&
-            blocks.days[j].dayNumber <= blocks.nightsTotal;
-          return (
-            <li
-              key={day.dayNumber}
-              id={`day-${day.dayNumber}`}
-              className="scroll-mt-28 rounded-sm border border-rule bg-card p-4"
-            >
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="t-entry mr-auto text-[18px]">
-                  Day {day.dayNumber}, {departure ? "departure" : day.place}
-                </h2>
-                {swappable(i - 1) && (
-                  <Button variant="outline" size="sm" onClick={() => swapPlans(i, i - 1)}>
-                    Swap with day {day.dayNumber - 1}
-                  </Button>
-                )}
-                {swappable(i + 1) && (
-                  <Button variant="outline" size="sm" onClick={() => swapPlans(i, i + 1)}>
-                    Swap with day {day.dayNumber + 1}
-                  </Button>
-                )}
-              </div>
-
-              {day.needsAgentInput && (
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-sm bg-stamp/10 px-3 py-2 text-[14.5px]">
-                  This day needs your check before it goes to a client.
-                  <Button
-                    size="sm"
-                    onClick={() => changeDay(i, { needsAgentInput: undefined })}
-                  >
-                    Mark day {day.dayNumber} as checked
-                  </Button>
-                </div>
-              )}
-
-              {!departure && (
-                <label className="mt-3 block">
-                  <span className="t-body">Hotel</span>
-                  <Input
-                    list="hotels"
-                    value={day.hotel ?? ""}
-                    placeholder="Pick from your library or type a name"
-                    onChange={(e) => changeDay(i, { hotel: e.target.value || null })}
-                  />
-                </label>
-              )}
-
-              <ul className="mt-4 space-y-3">
-                {day.blocks.map((block, b) => (
-                  <BlockFields
-                    key={b}
-                    block={block}
-                    label={`day ${day.dayNumber}, item ${b + 1}`}
-                    onChange={(next, undoable) =>
-                      changeDay(
-                        i,
-                        {
-                          blocks: day.blocks.map((x, j) =>
-                            j === b ? { ...x, ...next } : x,
-                          ),
-                        },
-                        undoable,
+      {/* Locked while a suggestion is open, so it always matches what's here. */}
+      <fieldset disabled={revising} className={revising ? "opacity-50" : undefined}>
+        {blocks.agentNotes.length > 0 && (
+          <section className="mb-6 rounded-sm border border-stamp/30 bg-stamp/[0.06] px-4 py-3">
+            <h2 className="t-entry">Things to check</h2>
+            <p className="t-body text-[13.5px]">Your client never sees these.</p>
+            <ul className="mt-2 space-y-1.5">
+              {blocks.agentNotes.map((note, i) => (
+                <li key={i} className="flex items-start justify-between gap-3 text-[14.5px]">
+                  {note}
+                  <button
+                    type="button"
+                    aria-label={`Done: ${note}`}
+                    className="focus-desk shrink-0 cursor-pointer text-desk underline"
+                    onClick={() =>
+                      change(
+                        { agentNotes: blocks.agentNotes.filter((_, j) => j !== i) },
+                        true,
                       )
                     }
-                    onRemove={() =>
-                      changeDay(i, { blocks: day.blocks.filter((_, j) => j !== b) }, true)
-                    }
-                    onMove={(to) => {
-                      const next = [...day.blocks];
-                      [next[b], next[b + to]] = [next[b + to], next[b]];
-                      changeDay(i, { blocks: next }, true);
-                    }}
-                    isFirst={b === 0}
-                    isLast={b === day.blocks.length - 1}
-                  />
-                ))}
-              </ul>
+                  >
+                    Done
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
-              <Button
-                variant="outline"
-                size="sm"
-                className="mt-3"
-                onClick={() =>
-                  changeDay(i, {
-                    blocks: [...day.blocks, { time: "", title: "New item", body: "" }],
-                  })
-                }
+        <label className="t-field mb-[7px]" htmlFor="trip-title">
+          Trip title
+        </label>
+        <Input
+          id="trip-title"
+          value={blocks.tripTitle}
+          aria-invalid={!blocks.tripTitle}
+          onChange={(e) => change({ tripTitle: e.target.value })}
+          className="mb-6"
+        />
+
+        <datalist id="hotels">
+          {hotels.map((h) => (
+            <option key={`${h.name}-${h.city}`} value={h.name}>
+              {h.city}
+            </option>
+          ))}
+        </datalist>
+
+        <ol className="space-y-4">
+          {blocks.days.map((day, i) => {
+            const departure = day.dayNumber > blocks.nightsTotal;
+            const swappable = (j: number) =>
+              !departure &&
+              blocks.days[j]?.place === day.place &&
+              blocks.days[j].dayNumber <= blocks.nightsTotal;
+            return (
+              <li
+                key={day.dayNumber}
+                id={`day-${day.dayNumber}`}
+                className="scroll-mt-28 rounded-sm border border-rule bg-card p-4"
               >
-                Add item to day {day.dayNumber}
-              </Button>
-            </li>
-          );
-        })}
-      </ol>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="t-entry mr-auto text-[18px]">
+                    Day {day.dayNumber}, {departure ? "departure" : day.place}
+                  </h2>
+                  {swappable(i - 1) && (
+                    <Button variant="outline" size="sm" onClick={() => swapPlans(i, i - 1)}>
+                      Swap with day {day.dayNumber - 1}
+                    </Button>
+                  )}
+                  {swappable(i + 1) && (
+                    <Button variant="outline" size="sm" onClick={() => swapPlans(i, i + 1)}>
+                      Swap with day {day.dayNumber + 1}
+                    </Button>
+                  )}
+                </div>
 
-      <label className="t-field mt-6 mb-[7px]" htmlFor="inclusions">
-        Inclusions, one per line
-      </label>
-      <Textarea
-        id="inclusions"
-        // Uncontrolled: trimming blank lines while typing would eat the Enter key.
-        defaultValue={blocks.inclusions.join("\n")}
-        onChange={(e) =>
-          change({
-            inclusions: [
-              ...new Set(e.target.value.split("\n").map((s) => s.trim()).filter(Boolean)),
-            ],
-          })
-        }
-      />
+                {day.needsAgentInput && (
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-sm bg-stamp/10 px-3 py-2 text-[14.5px]">
+                    This day needs your check before it goes to a client.
+                    <Button
+                      size="sm"
+                      onClick={() => changeDay(i, { needsAgentInput: undefined })}
+                    >
+                      Mark day {day.dayNumber} as checked
+                    </Button>
+                  </div>
+                )}
+
+                {!departure && (
+                  <label className="mt-3 block">
+                    <span className="t-body">Hotel</span>
+                    <Input
+                      list="hotels"
+                      value={day.hotel ?? ""}
+                      placeholder="Pick from your library or type a name"
+                      onChange={(e) => changeDay(i, { hotel: e.target.value || null })}
+                    />
+                  </label>
+                )}
+
+                <ul className="mt-4 space-y-3">
+                  {day.blocks.map((block, b) => (
+                    <BlockFields
+                      key={b}
+                      block={block}
+                      label={`day ${day.dayNumber}, item ${b + 1}`}
+                      onChange={(next, undoable) =>
+                        changeDay(
+                          i,
+                          {
+                            blocks: day.blocks.map((x, j) =>
+                              j === b ? { ...x, ...next } : x,
+                            ),
+                          },
+                          undoable,
+                        )
+                      }
+                      onRemove={() =>
+                        changeDay(i, { blocks: day.blocks.filter((_, j) => j !== b) }, true)
+                      }
+                      onMove={(to) => {
+                        const next = [...day.blocks];
+                        [next[b], next[b + to]] = [next[b + to], next[b]];
+                        changeDay(i, { blocks: next }, true);
+                      }}
+                      isFirst={b === 0}
+                      isLast={b === day.blocks.length - 1}
+                    />
+                  ))}
+                </ul>
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="mt-3"
+                  onClick={() =>
+                    changeDay(i, {
+                      blocks: [...day.blocks, { time: "", title: "New item", body: "" }],
+                    })
+                  }
+                >
+                  Add item to day {day.dayNumber}
+                </Button>
+              </li>
+            );
+          })}
+        </ol>
+
+        <label className="t-field mt-6 mb-[7px]" htmlFor="inclusions">
+          Inclusions, one per line
+        </label>
+        <Textarea
+          id="inclusions"
+          // Uncontrolled: trimming blank lines while typing would eat the Enter key.
+          // The key remounts it when an AI change or an undo replaces the list.
+          key={inclusionsKey}
+          defaultValue={blocks.inclusions.join("\n")}
+          onChange={(e) =>
+            change({
+              inclusions: [
+                ...new Set(e.target.value.split("\n").map((s) => s.trim()).filter(Boolean)),
+              ],
+            })
+          }
+        />
+
+      </fieldset>
 
       {undo && (
         <div
@@ -344,6 +369,7 @@ export function TripEditor({ trip, hotels, siteUrl }: Props) {
             onClick={() => {
               setBlocks(undo);
               setUndo(null);
+              setInclusionsKey((k) => k + 1);
             }}
           >
             Undo

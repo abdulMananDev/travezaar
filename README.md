@@ -83,7 +83,12 @@ Refs that don't resolve, and proper names in the prose that nothing in the input
 accounts for (`src/lib/ai/names.ts`), flag the day. The name check is a
 capitalisation heuristic: it flags for review and can miss lower-case names.
 
-Days are one per night plus a departure day. Drafts are rate limited per agency
+`POST /api/revise` takes a trip id and an instruction and returns only the days
+that should change; nothing is stored until the agent accepts. It uses the same
+grounding rules, and also allows what the agent has already checked or names in
+the instruction.
+
+Days are one per night plus a departure day. Drafts and revisions are rate limited per agency
 through Upstash, which is required in production (see `.env.example`).
 
 Model is `gemini-3.6-flash`, overridable with `GEMINI_MODEL`. Note that
@@ -106,4 +111,5 @@ file-upload or parsing code exists in this repo, deliberately.
 - [x] 6. One theme rendered from ItineraryBlocks (Docket, at /i/<slug>)
 - [x] 6a. Trips list, block editor with autosave, preview and publish (/trips)
 - [ ] 7. PDF export
-- [ ] 8. Revision loop
+- [x] 8. Revision loop (instruction → suggested days → before/after → accept).
+      `itinerary_versions` is still unused: undo covers the last change only

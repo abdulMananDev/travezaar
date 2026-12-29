@@ -1,34 +1,44 @@
 import "server-only";
 
-import { expandDays, type LibrarySlice } from "@/lib/ai/library";
+import { expandDays, type DaySlot, type LibrarySlice } from "@/lib/ai/library";
 import { buildVocabulary, findUnknownNames } from "@/lib/ai/names";
 import type { ItineraryBlocks, ItineraryDay } from "@/lib/schemas";
 import type { TripBrief } from "@/lib/trip-brief/schema";
 
+/** What the agent has already vouched for beyond the brief and library. */
+export type Trusted = {
+  hotels?: string[];
+  inclusions?: string[];
+  texts?: string[];
+  /** The agent's own words; a hotel or activity they name is theirs to use. */
+  instruction?: string;
+};
+
+type Slot = DaySlot & {
+  /** The agent has already accepted this night having no hotel. */
+  hotelOptional?: boolean;
+};
+
 /**
- * Server-side grounding enforcement.
- *
- * CLAUDE.md is explicit that the grounding and needsAgentInput rules are
- * "enforced server-side, not just prompted for". The prompt asks; this decides.
- * Everything here is deterministic — no second model call — and it always fails
- * toward a flag rather than toward a confident claim.
+ * The grounding rules, shared by first drafts and revisions. Findings are added
+ * to `notes`.
  */
-export function enforceGrounding(
-  draft: ItineraryBlocks,
+export function createGrounding(
   brief: TripBrief,
   slice: LibrarySlice,
-): ItineraryBlocks {
-  const notes = new Set(draft.agentNotes.map((n) => n.trim()).filter(Boolean));
-
+  notes: Set<string>,
+  trusted: Trusted = {},
+) {
   const allowedHotels = new Map<string, string>();
   for (const h of slice.hotels) allowedHotels.set(norm(h.name), h.name);
   for (const leg of brief.legs) {
     // A hotel typed by the agent is grounded too — they know their own trip.
     if (leg.hotel?.trim()) allowedHotels.set(norm(leg.hotel), leg.hotel.trim());
   }
-
-  const allowedPlaces = new Map<string, string>();
-  for (const leg of brief.legs) allowedPlaces.set(norm(leg.place), leg.place);
+  for (const h of trusted.hotels ?? []) allowedHotels.set(norm(h), h);
+  // So is anything the agent just asked for by name.
+  const asked = norm(trusted.instruction ?? "");
+  const isAsked = (name: string) => norm(name).length > 2 && asked.includes(norm(name));
 
   const youngest = brief.pax.childAges.length
     ? Math.min(...brief.pax.childAges)
@@ -97,33 +107,20 @@ export function enforceGrounding(
     brief.mustAvoid,
     brief.client,
     brief.tripType,
+    ...(trusted.texts ?? []),
+    trusted.instruction,
   ]);
 
-  // Rebuild the spine from the brief; the model does not get to decide length.
-  const spine = expandDays(brief);
-
-  if (draft.days.length !== spine.length) {
-    notes.add(
-      `Draft returned ${draft.days.length} days where the brief needs ${spine.length}. Days were realigned to the brief; check the pacing.`,
-    );
+  // Inclusions may only come from the brief, a library hotel or the agent.
+  const allowedInclusions = new Map<string, string>();
+  for (const inc of brief.mustInclude) allowedInclusions.set(norm(inc), inc);
+  for (const h of slice.hotels) {
+    for (const inc of h.inclusions) allowedInclusions.set(norm(inc), inc);
   }
+  for (const inc of trusted.inclusions ?? []) allowedInclusions.set(norm(inc), inc);
 
-  const days: ItineraryDay[] = spine.map((slot, i) => {
-    const drafted = draft.days[i];
-    let needsAgentInput = drafted?.needsAgentInput === true;
-
-    if (!drafted) {
-      notes.add(
-        `Day ${slot.dayNumber} in ${slot.place} came back empty and needs writing.`,
-      );
-      return {
-        dayNumber: slot.dayNumber,
-        place: slot.place,
-        hotel: slot.legHotel,
-        needsAgentInput: true,
-        blocks: [],
-      };
-    }
+  const groundDay = (slot: Slot, drafted: ItineraryDay): ItineraryDay => {
+    let needsAgentInput = drafted.needsAgentInput === true;
 
     // Place is never the model's to choose.
     if (norm(drafted.place) !== norm(slot.place)) {
@@ -139,7 +136,9 @@ export function enforceGrounding(
     if (slot.isDeparture) {
       // Nobody sleeps anywhere on the way home, so no hotel and no flag.
     } else if (draftedHotel) {
-      const match = allowedHotels.get(norm(draftedHotel));
+      const match =
+        allowedHotels.get(norm(draftedHotel)) ??
+        (isAsked(draftedHotel) ? draftedHotel : undefined);
       if (match) {
         hotel = match;
       } else {
@@ -150,7 +149,7 @@ export function enforceGrounding(
       }
     } else if (slot.legHotel) {
       hotel = slot.legHotel;
-    } else {
+    } else if (!slot.hotelOptional) {
       needsAgentInput = true;
       notes.add(`No hotel set for ${slot.place} (day ${slot.dayNumber}).`);
     }
@@ -181,7 +180,9 @@ export function enforceGrounding(
 
     const blocks = drafted.blocks.map((b) => {
       const claimed = b.ref?.trim();
-      const ref = claimed ? (allowedRefs.get(norm(claimed)) ?? null) : null;
+      const ref = claimed
+        ? (allowedRefs.get(norm(claimed)) ?? (isAsked(claimed) ? claimed : null))
+        : null;
       if (claimed && !ref) {
         notes.add(
           `"${claimed}" (day ${slot.dayNumber}) is not in your library or the brief. Replace it, or add it to the library.`,
@@ -218,49 +219,92 @@ export function enforceGrounding(
       ...(needsAgentInput ? { needsAgentInput: true } : {}),
       blocks,
     };
-  });
-
-  // Inclusions may only come from the brief or a library hotel.
-  const allowedInclusions = new Map<string, string>();
-  for (const inc of brief.mustInclude) allowedInclusions.set(norm(inc), inc);
-  for (const h of slice.hotels) {
-    for (const inc of h.inclusions) allowedInclusions.set(norm(inc), inc);
-  }
-
-  const inclusions: string[] = [];
-  const addInclusion = (value: string) => {
-    const blocked = blockedActivities.get(norm(value));
-    if (blocked) {
-      notes.add(
-        `${blocked.name} is ${blocked.minAge}+ and the youngest traveller is ${youngest ?? "unknown"}, so it is not in the inclusions. Tell the client before they expect it.`,
-      );
-      return;
-    }
-    if (!inclusions.includes(value)) inclusions.push(value);
   };
 
-  for (const inc of draft.inclusions) {
-    const match = allowedInclusions.get(norm(inc));
-    if (match) {
-      addInclusion(match);
-    } else {
-      notes.add(
-        `Dropped "${inc}" from inclusions — it isn't in the brief or any library hotel.`,
-      );
+  const groundInclusions = (values: string[]): string[] => {
+    const inclusions: string[] = [];
+    const addInclusion = (value: string) => {
+      const blocked = blockedActivities.get(norm(value));
+      if (blocked) {
+        notes.add(
+          `${blocked.name} is ${blocked.minAge}+ and the youngest traveller is ${youngest ?? "unknown"}, so it is not in the inclusions. Tell the client before they expect it.`,
+        );
+        return;
+      }
+      if (!inclusions.includes(value)) inclusions.push(value);
+    };
+
+    for (const inc of values) {
+      const match =
+        allowedInclusions.get(norm(inc)) ?? (isAsked(inc) ? inc : undefined);
+      if (match) {
+        addInclusion(match);
+      } else {
+        notes.add(
+          `Dropped "${inc}" from inclusions — it isn't in the brief or any library hotel.`,
+        );
+      }
     }
-  }
-  // Anything the client asked for stays — unless the age gate rules it out.
-  for (const inc of brief.mustInclude) {
-    if (!inclusions.includes(inc)) addInclusion(inc);
+    return inclusions;
+  };
+
+  return { groundDay, groundInclusions, vocabulary };
+}
+
+/**
+ * Server-side grounding enforcement.
+ *
+ * CLAUDE.md is explicit that the grounding and needsAgentInput rules are
+ * "enforced server-side, not just prompted for". The prompt asks; this decides.
+ * Everything here is deterministic — no second model call — and it always fails
+ * toward a flag rather than toward a confident claim.
+ */
+export function enforceGrounding(
+  draft: ItineraryBlocks,
+  brief: TripBrief,
+  slice: LibrarySlice,
+): ItineraryBlocks {
+  const notes = new Set(draft.agentNotes.map((n) => n.trim()).filter(Boolean));
+  const rules = createGrounding(brief, slice, notes);
+
+  // Rebuild the spine from the brief; the model does not get to decide length.
+  const spine = expandDays(brief);
+
+  if (draft.days.length !== spine.length) {
+    notes.add(
+      `Draft returned ${draft.days.length} days where the brief needs ${spine.length}. Days were realigned to the brief; check the pacing.`,
+    );
   }
 
-  if (hasChildren && brief.pax.childAges.length !== brief.pax.children) {
+  const days: ItineraryDay[] = spine.map((slot, i) => {
+    const drafted = draft.days[i];
+    if (drafted) return rules.groundDay(slot, drafted);
+
+    notes.add(
+      `Day ${slot.dayNumber} in ${slot.place} came back empty and needs writing.`,
+    );
+    return {
+      dayNumber: slot.dayNumber,
+      place: slot.place,
+      hotel: slot.legHotel,
+      needsAgentInput: true,
+      blocks: [],
+    };
+  });
+
+  // Anything the client asked for stays — unless the age gate rules it out.
+  const inclusions = rules.groundInclusions([
+    ...draft.inclusions,
+    ...brief.mustInclude,
+  ]);
+
+  if (brief.pax.children > 0 && brief.pax.childAges.length !== brief.pax.children) {
     notes.add(
       "Child ages are incomplete. No age-sensitive activity should go out until they're filled in.",
     );
   }
 
-  for (const name of findUnknownNames(draft.tripTitle, vocabulary)) {
+  for (const name of findUnknownNames(draft.tripTitle, rules.vocabulary)) {
     notes.add(
       `The trip title mentions "${name}", which isn't in your library or the brief. Check it before sending.`,
     );
@@ -282,7 +326,7 @@ export function enforceGrounding(
   };
 }
 
-function norm(value: string): string {
+export function norm(value: string): string {
   return value.trim().toLowerCase().replace(/\s+/g, " ");
 }
 
