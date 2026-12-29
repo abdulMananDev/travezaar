@@ -650,7 +650,9 @@ function DraftPreview({ blocks }: { blocks: ItineraryBlocks }) {
             <div className="coupon-body">
               <div className="flex flex-wrap items-baseline gap-x-2">
                 <h4 className="t-entry">{day.place}</h4>
-                {day.hotel ? (
+                {day.dayNumber > blocks.nightsTotal ? (
+                  <span className="t-stub">departure</span>
+                ) : day.hotel ? (
                   <span className="t-stub">{day.hotel}</span>
                 ) : (
                   <span className="t-stub text-stamp">no hotel set</span>

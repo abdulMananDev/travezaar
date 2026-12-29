@@ -14,7 +14,7 @@ npm run dev
 Apply the schema to a Supabase project:
 
 ```bash
-psql "$DATABASE_URL" -f supabase/migrations/0001_init.sql
+for f in supabase/migrations/*.sql; do psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$f"; done
 ```
 
 Then create an agency and its first owner account. RLS makes
@@ -50,8 +50,9 @@ supabase/migrations/     SQL schema, RLS policies, seed themes
 
 Every content row carries `tenant_id`. RLS scopes reads and writes to
 `public.current_tenant_id()`, which resolves the caller's tenant from
-`profiles`. Anonymous users can read only `itineraries` rows that are
-`published` with a `public_slug` — that's the live-link path.
+`profiles`. Anonymous users can't read itineraries or tenants at all: the live
+link calls `get_published_itinerary(slug)`, which returns one published trip with
+`agentNotes` and other agent-only fields left out.
 
 Provisioning a tenant and its first profile writes to `profiles.tenant_id`,
 which is deliberately not self-assignable under RLS, so it has to run outside
@@ -77,6 +78,14 @@ library hotels, and enforces activity age gates against `min_age` — including
 removing an age-gated activity from inclusions even when the client asked for
 it by name. Everything it strips becomes an `agentNotes` line.
 
+Each block also carries a `ref` naming the library or brief entry it is about.
+Refs that don't resolve, and proper names in the prose that nothing in the input
+accounts for (`src/lib/ai/names.ts`), flag the day. The name check is a
+capitalisation heuristic: it flags for review and can miss lower-case names.
+
+Days are one per night plus a departure day. Drafts are rate limited per agency
+through Upstash, which is required in production (see `.env.example`).
+
 Model is `gemini-3.6-flash`, overridable with `GEMINI_MODEL`. Note that
 `gemini-2.5-*` is retired for new API keys.
 
@@ -94,6 +103,7 @@ file-upload or parsing code exists in this repo, deliberately.
 - [x] 3. Trip brief form (schema-driven, one screen, /trips/new)
 - [x] 4. Content library: manual entry + list (/library/hotels, /library/activities)
 - [x] 5. AI generation endpoint (Gemini, grounded, schema-enforced)
-- [ ] 6. One theme rendered from ItineraryBlocks
+- [x] 6. One theme rendered from ItineraryBlocks (Docket, at /i/<slug>; there is
+      no publish button yet, so rows must be published in the database)
 - [ ] 7. PDF export
 - [ ] 8. Revision loop

@@ -91,14 +91,38 @@ function clip(text: string | null): string | null {
     : trimmed;
 }
 
-/** Day-by-day place list implied by the brief's legs — the itinerary's spine. */
-export function expandDays(brief: TripBrief): { dayNumber: number; place: string }[] {
-  const days: { dayNumber: number; place: string }[] = [];
-  let n = 1;
+export type DaySlot = {
+  dayNumber: number;
+  place: string;
+  legHotel: string | null;
+  /** The morning after the last night: no hotel, just getting home. */
+  isDeparture: boolean;
+};
+
+/**
+ * The itinerary's spine: one day per night plus the departure day, so a
+ * 4-night trip reads as 4N/5D the way it is sold.
+ */
+export function expandDays(brief: TripBrief): DaySlot[] {
+  const days: DaySlot[] = [];
   for (const leg of brief.legs) {
     for (let i = 0; i < leg.nights; i++) {
-      days.push({ dayNumber: n++, place: leg.place });
+      days.push({
+        dayNumber: days.length + 1,
+        place: leg.place,
+        legHotel: leg.hotel?.trim() || null,
+        isDeparture: false,
+      });
     }
+  }
+  const last = days[days.length - 1];
+  if (last) {
+    days.push({
+      dayNumber: last.dayNumber + 1,
+      place: last.place,
+      legHotel: null,
+      isDeparture: true,
+    });
   }
   return days;
 }

@@ -1,6 +1,7 @@
 import "server-only";
 
-import type { LibrarySlice } from "@/lib/ai/library";
+import { expandDays, type LibrarySlice } from "@/lib/ai/library";
+import { buildVocabulary, findUnknownNames } from "@/lib/ai/names";
 import type { ItineraryBlocks, ItineraryDay } from "@/lib/schemas";
 import type { TripBrief } from "@/lib/trip-brief/schema";
 
@@ -83,18 +84,27 @@ export function enforceGrounding(
     return found.slice(0, 3);
   };
 
+  // Everything a block may claim to be about, and every word a name may use.
+  const allowedRefs = new Map(allowedHotels);
+  for (const a of slice.activities) allowedRefs.set(norm(a.name), a.name);
+  for (const inc of brief.mustInclude) allowedRefs.set(norm(inc), inc);
+
+  const vocabulary = buildVocabulary([
+    ...slice.hotels.flatMap((h) => [h.name, h.city, h.description, ...h.inclusions]),
+    ...slice.activities.flatMap((a) => [a.name, a.city, a.description]),
+    ...brief.legs.flatMap((l) => [l.place, l.hotel]),
+    ...brief.mustInclude,
+    brief.mustAvoid,
+    brief.client,
+    brief.tripType,
+  ]);
+
   // Rebuild the spine from the brief; the model does not get to decide length.
-  const spine: { dayNumber: number; place: string; legHotel: string | null }[] = [];
-  let n = 1;
-  for (const leg of brief.legs) {
-    for (let i = 0; i < leg.nights; i++) {
-      spine.push({ dayNumber: n++, place: leg.place, legHotel: leg.hotel });
-    }
-  }
+  const spine = expandDays(brief);
 
   if (draft.days.length !== spine.length) {
     notes.add(
-      `Draft returned ${draft.days.length} days for a ${spine.length}-night trip. Days were realigned to the brief; check the pacing.`,
+      `Draft returned ${draft.days.length} days where the brief needs ${spine.length}. Days were realigned to the brief; check the pacing.`,
     );
   }
 
@@ -126,7 +136,9 @@ export function enforceGrounding(
     // Hotel must resolve to the library or the brief. Anything else is invented.
     let hotel: string | null = null;
     const draftedHotel = drafted.hotel?.trim();
-    if (draftedHotel) {
+    if (slot.isDeparture) {
+      // Nobody sleeps anywhere on the way home, so no hotel and no flag.
+    } else if (draftedHotel) {
       const match = allowedHotels.get(norm(draftedHotel));
       if (match) {
         hotel = match;
@@ -136,8 +148,8 @@ export function enforceGrounding(
         );
         needsAgentInput = true;
       }
-    } else if (slot.legHotel?.trim()) {
-      hotel = slot.legHotel.trim();
+    } else if (slot.legHotel) {
+      hotel = slot.legHotel;
     } else {
       needsAgentInput = true;
       notes.add(`No hotel set for ${slot.place} (day ${slot.dayNumber}).`);
@@ -145,7 +157,7 @@ export function enforceGrounding(
 
     // Age gates, checked against the library rather than the model's judgement.
     const dayText = drafted.blocks
-      .map((b) => `${b.title} ${b.body}`)
+      .map((b) => `${b.title} ${b.body} ${b.ref ?? ""}`)
       .join(" ")
       .toLowerCase();
 
@@ -167,20 +179,44 @@ export function enforceGrounding(
       }
     }
 
+    const blocks = drafted.blocks.map((b) => {
+      const claimed = b.ref?.trim();
+      const ref = claimed ? (allowedRefs.get(norm(claimed)) ?? null) : null;
+      if (claimed && !ref) {
+        notes.add(
+          `"${claimed}" (day ${slot.dayNumber}) is not in your library or the brief. Replace it, or add it to the library.`,
+        );
+        needsAgentInput = true;
+      }
+
+      const block = {
+        time: b.time.trim(),
+        title: b.title.trim(),
+        body: b.body.trim(),
+        ref,
+      };
+
+      // The prose is checked too: a ref can be honest while the text isn't.
+      for (const text of [block.title, block.body]) {
+        for (const name of findUnknownNames(text, vocabulary)) {
+          if (claimed && norm(name) === norm(claimed)) continue; // noted above
+          notes.add(
+            `Day ${slot.dayNumber} mentions "${name}", which isn't in your library or the brief. Check it before sending.`,
+          );
+          needsAgentInput = true;
+        }
+      }
+
+      const images = resolveImages(block);
+      return images.length > 0 ? { ...block, images } : block;
+    });
+
     return {
       dayNumber: slot.dayNumber,
       place: slot.place,
       hotel,
       ...(needsAgentInput ? { needsAgentInput: true } : {}),
-      blocks: drafted.blocks.map((b) => {
-        const block = {
-          time: b.time.trim(),
-          title: b.title.trim(),
-          body: b.body.trim(),
-        };
-        const images = resolveImages(block);
-        return images.length > 0 ? { ...block, images } : block;
-      }),
+      blocks,
     };
   });
 
@@ -221,6 +257,12 @@ export function enforceGrounding(
   if (hasChildren && brief.pax.childAges.length !== brief.pax.children) {
     notes.add(
       "Child ages are incomplete. No age-sensitive activity should go out until they're filled in.",
+    );
+  }
+
+  for (const name of findUnknownNames(draft.tripTitle, vocabulary)) {
+    notes.add(
+      `The trip title mentions "${name}", which isn't in your library or the brief. Check it before sending.`,
     );
   }
 

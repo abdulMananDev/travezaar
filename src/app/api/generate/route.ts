@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { GenerationError, generateItinerary } from "@/lib/ai/generate";
 import { requireSession } from "@/lib/auth";
+import { limitDrafts } from "@/lib/rate-limit";
 import { createClient } from "@/lib/supabase/server";
 import { tripBriefSchema } from "@/lib/trip-brief/schema";
 
@@ -37,6 +38,19 @@ export async function POST(request: Request) {
 
   const brief = parsed.data;
   const { tenant, profile } = await requireSession();
+
+  const limit = await limitDrafts(tenant.id);
+  if (!limit.ok) {
+    return NextResponse.json(
+      { error: limit.message },
+      {
+        status: limit.status,
+        headers: limit.retryAfter
+          ? { "retry-after": String(limit.retryAfter) }
+          : undefined,
+      },
+    );
+  }
 
   let result;
   try {

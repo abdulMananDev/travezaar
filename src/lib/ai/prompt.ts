@@ -2,7 +2,7 @@ import "server-only";
 
 import { Type, type Schema } from "@google/genai";
 
-import type { LibrarySlice } from "@/lib/ai/library";
+import type { DaySlot, LibrarySlice } from "@/lib/ai/library";
 import type { TripBrief } from "@/lib/trip-brief/schema";
 
 /**
@@ -44,11 +44,12 @@ export const itineraryResponseSchema: Schema = {
             type: Type.ARRAY,
             items: {
               type: Type.OBJECT,
-              required: ["time", "title", "body"],
+              required: ["time", "title", "body", "ref"],
               properties: {
                 time: { type: Type.STRING },
                 title: { type: Type.STRING },
                 body: { type: Type.STRING },
+                ref: { type: Type.STRING, nullable: true },
               },
             },
           },
@@ -73,9 +74,12 @@ AGE GATES:
 - If children are present and any age is missing, schedule no age-sensitive activity at all and say so in agentNotes.
 
 STRUCTURE:
-- Produce exactly one day per night in the brief, in leg order. Day 1 is arrival.
+- Produce exactly one day per DAY_SPINE entry, in order. Day 1 is arrival.
+- The entry with isDeparture true is the journey home: hotel is null, and it gets one short departure block with no activities, whatever the pace.
 - Each day's "place" must be the leg's place, copied exactly.
 - Each day's "hotel" must be copied exactly from the brief's leg hotel or a LIBRARY hotel in that city, or be null.
+- Each block's "ref" is the exact name of the one LIBRARY hotel, LIBRARY activity or BRIEF item it is about, or null for generic blocks (arrival, transfers, leisure). Do not name anything in title or body that is not in the LIBRARY or BRIEF.
+- Write titles in sentence case; capitalise only real names.
 - 1 activity block per day for a Relaxed pace, 2 for Balanced, 3+ for Packed, plus arrival/departure logistics where they belong.
 - "time" is a rough label ("Morning", "13:00", "Evening"), not a promise.
 
@@ -90,7 +94,7 @@ agentNotes is for the agent, never the client. Put every gap, assumption and con
 export function buildUserPayload(
   brief: TripBrief,
   slice: LibrarySlice,
-  daySpine: { dayNumber: number; place: string }[],
+  daySpine: DaySlot[],
 ): string {
   // _meta is instrumentation (timings, gap log) — it never reaches the model.
   const briefForModel = { ...brief };
@@ -99,7 +103,11 @@ export function buildUserPayload(
   return JSON.stringify(
     {
       BRIEF: briefForModel,
-      DAY_SPINE: daySpine,
+      DAY_SPINE: daySpine.map(({ dayNumber, place, isDeparture }) => ({
+        dayNumber,
+        place,
+        isDeparture,
+      })),
       // Image URLs are stripped from the slice: the model has no use for them
       // and must never echo one back.
       LIBRARY: {
