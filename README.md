@@ -103,7 +103,7 @@ file-upload or parsing code exists in this repo, deliberately.
 - [x] 3. Trip brief form (schema-driven, one screen, /trips/new)
 - [x] 4. Content library: manual entry + list (/library/hotels, /library/activities)
 - [x] 5. AI generation endpoint (Gemini, grounded, schema-enforced)
-- [x] 6. One theme rendered from ItineraryBlocks (Docket, at /i/<slug>; there is
-      no publish button yet, so rows must be published in the database)
+- [x] 6. One theme rendered from ItineraryBlocks (Docket, at /i/<slug>)
+- [x] 6a. Trips list, block editor with autosave, preview and publish (/trips)
 - [ ] 7. PDF export
 - [ ] 8. Revision loop

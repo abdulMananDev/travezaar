@@ -5,6 +5,11 @@ import { createClient } from "@/lib/supabase/server";
 
 const LINKS = [
   {
+    href: "/trips",
+    title: "Trips",
+    body: "Every draft and published itinerary. Edit, publish and send them from here.",
+  },
+  {
     href: "/trips/new",
     title: "New trip brief",
     body: "Ten fields, one screen, under 90 seconds. Clone a past trip to go faster.",

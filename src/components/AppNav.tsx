@@ -6,11 +6,12 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 
 const TABS = [
+  { href: "/trips", label: "Trips" },
   { href: "/library/hotels", label: "Hotels" },
   { href: "/library/activities", label: "Activities" },
 ] as const;
 
-export function LibraryNav() {
+export function AppNav() {
   const pathname = usePathname();
 
   return (
