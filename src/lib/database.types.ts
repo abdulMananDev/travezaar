@@ -133,6 +133,7 @@ export type Database = {
     Views: Record<string, never>;
     Functions: {
       current_tenant_id: { Args: Record<string, never>; Returns: string };
+      get_published_itinerary: { Args: { p_slug: string }; Returns: Json };
     };
     Enums: {
       user_role: UserRole;

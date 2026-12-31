@@ -60,7 +60,7 @@ export function DestinationLegs({
           </div>
 
           <div className="coupon-body">
-            <div className="grid grid-cols-[1fr_74px_32px] items-center gap-2">
+            <div className="grid grid-cols-[1fr_92px_32px] items-center gap-2">
               <Input
                 type="text"
                 placeholder="City or area"

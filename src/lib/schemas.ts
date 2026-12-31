@@ -39,6 +39,11 @@ export const blockSchema = z.object({
    * preference. See lib/ai/ground.ts.
    */
   images: z.array(z.string()).optional(),
+  /**
+   * The library or brief entry this block is about. Claimed by the model,
+   * verified in lib/ai/ground.ts; null means generic or unverified.
+   */
+  ref: z.string().nullable().optional(),
 });
 
 export const itineraryDaySchema = z.object({
@@ -66,6 +71,22 @@ export const itineraryBlocksSchema = z.object({
 export type Block = z.infer<typeof blockSchema>;
 export type ItineraryDay = z.infer<typeof itineraryDaySchema>;
 export type ItineraryBlocks = z.infer<typeof itineraryBlocksSchema>;
+
+/**
+ * What a client may see. Themes take this type, so agent-only fields can't be
+ * rendered by accident; get_published_itinerary() enforces it in the database.
+ * `client` is omitted because the form accepts an internal lead ref there.
+ */
+export const publicItineraryBlocksSchema = itineraryBlocksSchema.omit({
+  agentNotes: true,
+  client: true,
+});
+export type PublicItineraryBlocks = z.infer<typeof publicItineraryBlocksSchema>;
+
+/** Days the agent still has to check before anything goes to a client. */
+export function uncheckedDays(blocks: ItineraryBlocks): number[] {
+  return blocks.days.filter((d) => d.needsAgentInput).map((d) => d.dayNumber);
+}
 
 // Content library input contracts live with the forms that produce them:
 // see @/lib/library/schema — hotelInputSchema / activityInputSchema.

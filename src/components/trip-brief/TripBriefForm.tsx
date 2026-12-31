@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 
 import { ActivityField } from "@/components/trip-brief/ActivityField";
 import { ChipGroup } from "@/components/trip-brief/ChipGroup";
@@ -17,7 +18,6 @@ import {
   HOTEL_CATEGORY_OPTIONS,
   MUST_INCLUDE_OPTIONS,
   PACE_OPTIONS,
-  TARGET_SECONDS,
   TRIP_TYPE_OPTIONS,
   countCompletedFields,
   tripBriefSchema,
@@ -25,7 +25,6 @@ import {
   type TripPace,
   type UnmappedNote,
 } from "@/lib/trip-brief/schema";
-import type { ItineraryBlocks } from "@/lib/schemas";
 import type { TripBrief } from "@/lib/trip-brief/schema";
 import type { BriefTemplate, HotelSuggestion } from "@/lib/trip-brief/types";
 import { cn } from "@/lib/utils";
@@ -78,14 +77,6 @@ const initialState: FormState = {
 type Submission =
   | { status: "idle" }
   | { status: "sending" }
-  | {
-      status: "sent";
-      seconds: number;
-      brief: TripBrief;
-      message: string;
-      blocks: ItineraryBlocks | null;
-      itineraryId: string | null;
-    }
   | { status: "error"; message: string };
 
 export function TripBriefForm({ hotelSeed, templates }: Props) {
@@ -94,7 +85,7 @@ export function TripBriefForm({ hotelSeed, templates }: Props) {
   const [submission, setSubmission] = useState<Submission>({ status: "idle" });
 
   const { seconds, running, start, stop } = useBriefTimer();
-  const resultRef = useRef<HTMLDivElement>(null);
+  const router = useRouter();
 
   const patch = useCallback(
     (next: Partial<FormState>) => setState((s) => ({ ...s, ...next })),
@@ -194,12 +185,7 @@ export function TripBriefForm({ hotelSeed, templates }: Props) {
         headers: { "content-type": "application/json" },
         body: JSON.stringify(parsed.data),
       });
-      const json: {
-        message?: string;
-        error?: string;
-        blocks?: ItineraryBlocks;
-        itineraryId?: string;
-      } = await res.json().catch(() => ({}));
+      const json: { error?: string; itineraryId?: string } = await res.json().catch(() => ({}));
 
       if (!res.ok) {
         setSubmission({
@@ -209,17 +195,8 @@ export function TripBriefForm({ hotelSeed, templates }: Props) {
         return;
       }
 
-      setSubmission({
-        status: "sent",
-        seconds: parsed.data._meta.secondsToComplete,
-        brief: parsed.data,
-        message: json.message ?? "Brief accepted.",
-        blocks: json.blocks ?? null,
-        itineraryId: json.itineraryId ?? null,
-      });
-      requestAnimationFrame(() =>
-        resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }),
-      );
+      // Stay on "Drafting…" until the editor takes over.
+      router.push(`/trips/${json.itineraryId}`);
     } catch {
       setSubmission({
         status: "error",
@@ -231,7 +208,9 @@ export function TripBriefForm({ hotelSeed, templates }: Props) {
   return (
     <div
       // First keystroke or first press starts the clock, wherever it lands.
-      onInputCapture={start}
+      // Not onInputCapture: re-rendering before the field's own onChange resets it
+      // to its old value, so the first thing typed was lost.
+      onInput={start}
       onPointerDownCapture={start}
       className="mx-auto max-w-[680px] px-[18px] pb-[120px]"
     >
@@ -395,16 +374,6 @@ export function TripBriefForm({ hotelSeed, templates }: Props) {
         onAdd={(note) => patch({ notes: [...state.notes, note] })}
       />
 
-      {submission.status === "sent" && (
-        <ResultPanel
-          ref={resultRef}
-          seconds={submission.seconds}
-          brief={submission.brief}
-          message={submission.message}
-          blocks={submission.blocks}
-        />
-      )}
-
       {submission.status === "error" && (
         <p className="mt-6 rounded-sm border border-warn/40 bg-warn/5 px-3.5 py-2.5 text-[13.5px] text-warn">
           {submission.message}
@@ -547,152 +516,5 @@ function FieldLabel({
     </label>
   ) : (
     <span className={className}>{children}</span>
-  );
-}
-
-function ResultPanel({
-  ref,
-  seconds,
-  brief,
-  message,
-  blocks,
-}: {
-  ref: React.Ref<HTMLDivElement>;
-  seconds: number;
-  brief: TripBrief;
-  message: string;
-  blocks: ItineraryBlocks | null;
-}) {
-  const ungrounded = brief.legs.filter(
-    (l) => l.hotel && !l.hotelFromLibrary,
-  ).length;
-
-  return (
-    <div ref={ref} className="mt-[30px]">
-      <div className="rounded-sm border-l-[3px] border-stamp bg-ink px-[17px] py-4 text-paper">
-        <span className="t-stub text-paper/60">Brief captured in</span>
-        <b className="t-page tnum block text-[26px]">
-          {Math.floor(seconds / 60)}m {seconds % 60}s
-        </b>
-        <p className="mt-2 text-[13.5px] text-paper/85">
-          {seconds <= TARGET_SECONDS
-            ? "Under target. Check how much of the generated draft needs rewriting."
-            : "Over 90 seconds. Either cut fields or move the slow ones into library pickers."}
-        </p>
-        {ungrounded > 0 && (
-          <p className="mt-2 text-[13.5px] text-stamp">
-            {ungrounded} hotel{ungrounded > 1 ? "s" : ""} not in your library —
-            generation will flag {ungrounded > 1 ? "them" : "it"} for review
-            rather than describe {ungrounded > 1 ? "them" : "it"}.
-          </p>
-        )}
-      </div>
-
-      <p className="t-stub mt-2.5">{message}</p>
-
-      {blocks && <DraftPreview blocks={blocks} />}
-
-      <details className="mt-3">
-        <summary className="t-stub cursor-pointer">Brief sent to the model</summary>
-        <pre className="mt-2 overflow-auto rounded-sm border border-rule bg-card p-3.5 font-mono text-[11.5px] leading-[1.55]">
-          {JSON.stringify(brief, null, 2)}
-        </pre>
-      </details>
-    </div>
-  );
-}
-
-/**
- * The draft, read the way an agent reads it: flagged days and agent notes
- * first, because those are the edits they're about to make.
- */
-function DraftPreview({ blocks }: { blocks: ItineraryBlocks }) {
-  const flagged = blocks.days.filter((d) => d.needsAgentInput);
-
-  return (
-    <div className="mt-4">
-      {blocks.agentNotes.length > 0 && (
-        <section className="mb-4 rounded-sm border border-stamp/30 border-l-[3px] border-l-stamp bg-stamp/[0.06] px-4 py-3">
-          <h3 className="t-entry text-[15px]">
-            {blocks.agentNotes.length} thing
-            {blocks.agentNotes.length === 1 ? "" : "s"} to check
-          </h3>
-          <p className="t-body mt-0.5 mb-2 text-[13px]">
-            Never shown to the client.
-          </p>
-          <ul className="space-y-1.5">
-            {blocks.agentNotes.map((note, i) => (
-              <li key={i} className="t-body flex gap-2 text-[13.5px] text-ink">
-                <span className="t-stub mt-[3px] shrink-0 text-stamp">
-                  {String(i + 1).padStart(2, "0")}
-                </span>
-                {note}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {flagged.length > 0 && (
-        <p className="t-stub mb-2 text-warn">
-          {flagged.length} of {blocks.days.length} days need your input
-        </p>
-      )}
-
-      <ul className="space-y-2">
-        {blocks.days.map((day) => (
-          <li key={day.dayNumber} className="coupon">
-            <div className="coupon-rail">
-              <span className="t-figure text-[13px] leading-none">
-                {day.dayNumber}
-              </span>
-            </div>
-            <div className="coupon-body">
-              <div className="flex flex-wrap items-baseline gap-x-2">
-                <h4 className="t-entry">{day.place}</h4>
-                {day.hotel ? (
-                  <span className="t-stub">{day.hotel}</span>
-                ) : (
-                  <span className="t-stub text-stamp">no hotel set</span>
-                )}
-                {day.needsAgentInput && (
-                  <span className="t-stub ml-auto text-warn">needs input</span>
-                )}
-              </div>
-
-              <ul className="mt-2 space-y-2">
-                {day.blocks.map((block, i) => (
-                  <li key={i} className="grid grid-cols-[72px_1fr] gap-2">
-                    <span className="t-stub pt-[3px]">{block.time}</span>
-                    <div className="min-w-0">
-                      <p className="text-[14px] font-medium">{block.title}</p>
-                      {block.body && (
-                        <p className="t-body mt-0.5 text-[13.5px]">{block.body}</p>
-                      )}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </li>
-        ))}
-      </ul>
-
-      {blocks.inclusions.length > 0 && (
-        <div className="mt-4">
-          <p className="t-stub mb-1.5">Inclusions</p>
-          <ul className="flex flex-wrap gap-1.5">
-            {blocks.inclusions.map((inc) => (
-              <li
-                key={inc}
-                className="t-stub rounded-full bg-manila px-2.5 py-1 text-[9.5px]"
-              >
-                {inc}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-    </div>
   );
 }

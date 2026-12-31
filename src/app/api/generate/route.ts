@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 
-import { GenerationError, generateItinerary } from "@/lib/ai/generate";
+import { GenerationError } from "@/lib/ai/gemini";
+import { generateItinerary } from "@/lib/ai/generate";
 import { requireSession } from "@/lib/auth";
+import { limitAi, limitResponse } from "@/lib/rate-limit";
 import { createClient } from "@/lib/supabase/server";
 import { tripBriefSchema } from "@/lib/trip-brief/schema";
 
@@ -37,6 +39,9 @@ export async function POST(request: Request) {
 
   const brief = parsed.data;
   const { tenant, profile } = await requireSession();
+
+  const limit = await limitAi("drafts", tenant.id);
+  if (!limit.ok) return limitResponse(limit);
 
   let result;
   try {

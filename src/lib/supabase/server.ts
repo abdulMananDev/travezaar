@@ -10,13 +10,13 @@ import type { Database } from "@/lib/database.types";
   isolation quietly stops being enforced by the database. Every route in this
   app uses the session-scoped client below, and RLS is what makes that safe.
 
-  Two cases will genuinely need to bypass RLS:
-    - tenant provisioning (profiles.tenant_id is not self-assignable)
-    - rendering published itineraries at /i/<slug> for anonymous visitors
+  One case genuinely needs to bypass RLS: tenant provisioning
+  (profiles.tenant_id is not self-assignable). Published itineraries do not —
+  /i/<slug> calls get_published_itinerary(), which returns one trip by slug with
+  the agent-only fields already removed.
 
-  When those get built, instantiate the service-role client *inside* the
-  function that needs it — provisionTenant(), renderPublicItinerary() — and
-  export the function, never the client. Do not restore lib/supabase/admin.ts.
+  If another case appears, instantiate the service-role client *inside* the
+  function that needs it and export the function, never the client. Do not restore lib/supabase/admin.ts.
   Provisioning currently lives in scripts/provision-tenant.mjs, which builds
   its own client inline for exactly this reason.
 */

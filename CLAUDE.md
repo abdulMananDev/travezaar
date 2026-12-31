@@ -4,6 +4,9 @@ AI-assisted itinerary creator for travel agents. Agent fills a short brief,
 AI drafts a structured itinerary, agent edits, publishes as a live link +
 PDF/DOCX export. Multi-tenant SaaS, one tenant per agency.
 
+What to build next, step by step, is in `PLAN.md`. Read it before starting a
+feature, and tick items off there.
+
 ## Core thesis (don't lose this while building)
 
 The bottleneck isn't the first draft — it's the 3–6 client revision cycles
@@ -208,12 +211,10 @@ this palette for those without deliberately deciding to.
 
 ## Deferred (not MVP — revisit only with evidence)
 
-- PDF import for onboarding (parse old itinerary PDFs → candidate hotel
-  library entries via Gemini). Real effort (3-5 days: layout variance,
-  name-matching/de-duplication, confidence-scored review UI), not a
-  one-call feature. Cut for now — ship manual entry + template cloning
-  first. Only build this if real agent onboarding shows the empty-
-  library cold start is actually costing signups, not before.
+- PDF import for onboarding: no longer deferred. The product owner chose to
+  build it; see step 4 of `PLAN.md`. The original concerns still apply (layout
+  variance, duplicate names, the need for a review screen), so it starts with a
+  trial on real files and goes ahead only if extraction is accurate enough.
 
 ## Branding & images (tenant-level, set at onboarding)
 
