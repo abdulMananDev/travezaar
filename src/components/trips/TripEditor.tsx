@@ -33,6 +33,7 @@ export function TripEditor({ trip, hotels, siteUrl }: Props) {
   const [live, setLive] = useState({ status: trip.status, slug: trip.slug });
   const [busy, setBusy] = useState(false);
   const [inclusionsKey, setInclusionsKey] = useState(0);
+  const [exporting, setExporting] = useState(false);
   const [revising, setRevising] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const { dirty, error, flush, version } = useAutosave(
@@ -91,6 +92,29 @@ export function TripEditor({ trip, hotels, siteUrl }: Props) {
     }
   };
 
+  const downloadPdf = async () => {
+    setExporting(true);
+    setMessage(null);
+    try {
+      if (!(await flush())) return;
+      const res = await fetch(`/trips/${trip.id}/pdf`);
+      if (res.headers.get("content-type") !== "application/pdf") {
+        const json: { error?: string } = await res.json().catch(() => ({}));
+        return setMessage(json.error ?? "Couldn't make the PDF. Try again.");
+      }
+      const url = URL.createObjectURL(await res.blob());
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${blocks.tripTitle.replace(/[\\/:*?"<>|]/g, "").trim() || "Itinerary"}.pdf`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch {
+      setMessage("Couldn't reach the server. Try again.");
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const link = () => `${siteUrl || window.location.origin}/i/${live.slug}`;
   const copyLink = () =>
     navigator.clipboard.writeText(link()).then(
@@ -114,6 +138,13 @@ export function TripEditor({ trip, hotels, siteUrl }: Props) {
             }}
           >
             Preview
+          </Button>
+          <Button
+            variant="outline"
+            disabled={exporting || flagged.length > 0}
+            onClick={downloadPdf}
+          >
+            {exporting ? "Making PDF…" : "Download PDF"}
           </Button>
           {published ? (
             <>
@@ -146,7 +177,7 @@ export function TripEditor({ trip, hotels, siteUrl }: Props) {
         </div>
         {flagged.length > 0 && !published && (
           <p className="t-body mt-2">
-            To publish, check{" "}
+            To publish or download, check{" "}
             {flagged.map((d, i) => (
               <span key={d.dayNumber}>
                 {i > 0 && ", "}

@@ -6,7 +6,11 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import type { ItineraryRow } from "@/lib/database.types";
-import { itineraryBlocksSchema, type ItineraryBlocks } from "@/lib/schemas";
+import {
+  itineraryBlocksSchema,
+  uncheckedDays,
+  type ItineraryBlocks,
+} from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
 
 /*
@@ -53,11 +57,11 @@ export async function publishTrip(
 
   // The approval step in "AI drafts, agent approves": checked here, not just
   // in the button, so nothing unreviewed reaches a client.
-  const flagged = data.blocks.days.filter((d) => d.needsAgentInput);
-  if (flagged.length > 0) {
+  const unchecked = uncheckedDays(data.blocks);
+  if (unchecked.length > 0) {
     return {
       ok: false,
-      error: `Check day ${flagged.map((d) => d.dayNumber).join(", ")} first.`,
+      error: `Check day ${unchecked.join(", ")} first.`,
     };
   }
 

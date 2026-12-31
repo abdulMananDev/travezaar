@@ -110,6 +110,7 @@ file-upload or parsing code exists in this repo, deliberately.
 - [x] 5. AI generation endpoint (Gemini, grounded, schema-enforced)
 - [x] 6. One theme rendered from ItineraryBlocks (Docket, at /i/<slug>)
 - [x] 6a. Trips list, block editor with autosave, preview and publish (/trips)
-- [ ] 7. PDF export
+- [x] 7. PDF export (`GET /trips/<id>/pdf` prints the preview page; see
+      `src/lib/pdf.ts`. Mac and Windows need Chrome or Edge installed)
 - [x] 8. Revision loop (instruction → suggested days → before/after → accept).
       `itinerary_versions` is still unused: undo covers the last change only

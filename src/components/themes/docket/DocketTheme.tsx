@@ -13,6 +13,12 @@ import {
 
 const FALLBACK_ACCENT = "#6b2d4f";
 
+const PRINT_CSS = `
+@page { size: A4; margin: 14mm 0; }
+@page :first { margin-top: 0; }
+@media print { body { background: #fff; } }
+`;
+
 /**
  * Docket — the trip as a wallet of tickets, one per stay. The strip under the
  * title is the trip to scale: each stay is as wide as its nights, and tapping
@@ -40,6 +46,8 @@ export function DocketTheme({ blocks, branding }: ItineraryThemeProps) {
       style={style}
       className={`${docDisplay.variable} ${docBody.variable} min-h-screen bg-[#e6ebf0] text-[17px] leading-relaxed text-[#1d2536] [print-color-adjust:exact] print:bg-white`}
     >
+      {/* Colour runs to the paper's edge on page one; later pages get air. */}
+      <style>{PRINT_CSS}</style>
       <header className="bg-(--accent-bg) text-(--on-accent)">
         <div className="mx-auto max-w-[760px] px-5 pt-6 pb-24 sm:px-8">
           <div className="flex min-h-10 items-center">
@@ -78,7 +86,7 @@ export function DocketTheme({ blocks, branding }: ItineraryThemeProps) {
         ))}
 
         {blocks.inclusions.length > 0 && (
-          <section className="mt-8 px-3 sm:px-8">
+          <section className="mt-8 break-inside-avoid px-3 sm:px-8">
             <h2 className="font-(family-name:--font-doc-display) text-[1.75rem] font-medium">
               What&apos;s included
             </h2>
@@ -142,7 +150,7 @@ function StayTicket({
       id={id}
       className="mb-4 scroll-mt-4 overflow-hidden rounded-xl bg-white shadow-sm print:shadow-none"
     >
-      <div className="px-5 pt-6 pb-5 sm:px-8">
+      <div className="break-inside-avoid break-after-avoid px-5 pt-6 pb-5 sm:px-8 print:pb-0">
         <h2 className="font-(family-name:--font-doc-display) text-[2.1rem] leading-tight font-medium">
           {stay.place}
         </h2>
@@ -162,7 +170,7 @@ function StayTicket({
       <ol className="px-5 pb-3 sm:px-8">
         {stay.days.map((day) => (
           <li key={day.dayNumber} className="py-5">
-            <h3 className="inline-block rounded-full bg-(--accent-bg) px-3.5 py-0.5 font-semibold text-(--on-accent)">
+            <h3 className="w-fit break-after-avoid rounded-full bg-(--accent-bg) px-3.5 py-0.5 font-semibold text-(--on-accent)">
               Day {day.dayNumber}
               {day.dayNumber > nightsTotal && ", departure"}
             </h3>
@@ -205,7 +213,7 @@ function Photos({ images, title }: { images?: string[]; title: string }) {
   if (urls.length === 0) return null;
 
   return (
-    <div className="mt-3 grid grid-cols-2 gap-1.5 overflow-hidden rounded-lg">
+    <div className="mt-3 grid grid-cols-2 gap-1.5 overflow-hidden rounded-lg print:grid-cols-3">
       {urls.map((url, i) => (
         <img
           key={url}
@@ -214,7 +222,7 @@ function Photos({ images, title }: { images?: string[]; title: string }) {
           loading="lazy"
           className={
             i === 0 && urls.length !== 2
-              ? "col-span-2 aspect-[16/9] w-full object-cover"
+              ? "col-span-2 aspect-[16/9] w-full object-cover print:col-span-1 print:aspect-[4/3]"
               : "aspect-[4/3] w-full object-cover"
           }
         />
@@ -232,7 +240,7 @@ function Contact({ branding }: Pick<ItineraryThemeProps, "branding">) {
     "rounded-full px-5 py-2.5 font-semibold outline-offset-2 focus-visible:outline-2 focus-visible:outline-current";
 
   return (
-    <footer className="bg-(--accent-bg) text-(--on-accent)">
+    <footer className="break-inside-avoid bg-(--accent-bg) text-(--on-accent)">
       <div className="mx-auto max-w-[760px] px-6 py-10 sm:px-16">
         <h2 className="font-(family-name:--font-doc-display) text-[1.75rem] leading-tight font-medium">
           {phone || email ? "Want something changed?" : branding.agencyName}

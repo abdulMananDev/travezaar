@@ -83,5 +83,10 @@ export const publicItineraryBlocksSchema = itineraryBlocksSchema.omit({
 });
 export type PublicItineraryBlocks = z.infer<typeof publicItineraryBlocksSchema>;
 
+/** Days the agent still has to check before anything goes to a client. */
+export function uncheckedDays(blocks: ItineraryBlocks): number[] {
+  return blocks.days.filter((d) => d.needsAgentInput).map((d) => d.dayNumber);
+}
+
 // Content library input contracts live with the forms that produce them:
 // see @/lib/library/schema — hotelInputSchema / activityInputSchema.

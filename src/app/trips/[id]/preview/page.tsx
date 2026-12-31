@@ -20,7 +20,7 @@ export default async function PreviewPage({
 
   return (
     <>
-      <div className="sticky top-0 z-20 flex items-center justify-between gap-3 bg-ink px-[18px] py-2.5 text-[14px] text-paper">
+      <div className="sticky top-0 z-20 flex items-center justify-between gap-3 bg-ink px-[18px] py-2.5 text-[14px] text-paper print:hidden">
         <span>Preview. Your client can&apos;t see this page.</span>
         <Link href={`/trips/${trip.id}`} className="shrink-0 font-semibold underline">
           Back to editing
