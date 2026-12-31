@@ -94,11 +94,10 @@ through Upstash, which is required in production (see `.env.example`).
 Model is `gemini-3.6-flash`, overridable with `GEMINI_MODEL`. Note that
 `gemini-2.5-*` is retired for new API keys.
 
-## Deferred
+## Roadmap
 
-PDF import for onboarding is explicitly out (see CLAUDE.md). The cold-start
-answer for now is manual entry plus cloning a past brief as a template. No
-file-upload or parsing code exists in this repo, deliberately.
+See `PLAN.md`. Importing past itineraries is step 4 and isn't built yet; until
+then, agencies start with manual entry plus cloning a past brief.
 
 ## Status
 
